@@ -1,0 +1,51 @@
+services:
+  mysql:
+    image: mysql:8.3
+    container_name: webscan-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: mysql_db
+      MYSQL_USER: kiet_user
+      MYSQL_PASSWORD: secure_password_123
+      MYSQL_ROOT_PASSWORD: root_secure_password
+    command:
+      - --general-log=1
+      - --general-log-file=/var/lib/mysql/general.log
+      - --slow-query-log=1
+      - --long-query-time=1
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Tự động tạo bảng khi khởi động lần đầu
+      # - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - secure-network
+
+  # Thêm Redis để làm Cache Profile & Rate Limit
+  redis:
+    image: redis:7.2-alpine
+    container_name: webscan-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--loglevel", "notice"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks:
+      - secure-network
+
+volumes:
+  mysql_data:
+
+networks:
+  secure-network:
+    driver: bridge
